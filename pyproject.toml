@@ -1,6 +1,6 @@
 [project]
 name = "mathmod"
-description = "Mathematical models of dynamical systems: Lorenz, Lotka–Volterra, and more"
+description = "Mathematical models and simulation of dynamical systems: Lorenz, Lotka–Volterra, and more"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
