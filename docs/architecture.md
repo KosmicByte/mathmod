@@ -1,74 +1,209 @@
-# Code architecture
+# Architecture
 
-How the code in `src/` is organised and how the pieces fit together.
+This page explains how the code in `mathmod` is organised, how a simulation flows through it, and how to extend it.
 
-## Modules
+## Design principle
 
-| File | Responsibility | Depends on |
+**Each file has one job:**
+
+| File | Job | Knows about specific models? |
 |---|---|---|
-| `model.py` | Entry point. Holds the run settings, calls the solver and the plotter, decides where results go | `solver`, `vis`, `utils` |
-| `solver.py` | The maths: the right-hand side of the ODEs and a `solve()` wrapper | SciPy |
-| `vis.py` | Plotting only: time series and phase portrait, optional saving | Matplotlib |
-| `utils.py` | Small helpers, currently the result file name builder | — |
+| `models.py` | *What* to solve: the equations | Yes, it holds all of them |
+| `solver.py` | *How* to solve: the numerical method | No |
+| `vis.py` | *How to show* results: the plots | No |
+| `utils.py` | *Where to save* results: the filenames | No |
 
-Each module has one job. `solver.py` knows nothing about plotting, and `vis.py` knows nothing about how the data was produced. This makes it easy to swap either side, for example to try a different integrator or add a new plot.
+Only `models.py` contains anything model-specific. The other three work for any model, so a new model needs no changes outside `models.py`.
+
+---
+
+## File layout
+
+```
+mathmod/
+├── src/
+│   ├── models.py
+│   ├── solver.py
+│   ├── vis.py
+│   └── utils.py
+├── tests/
+├── docs/
+│   ├── math.md
+│   └── architecture.md
+├── results/            # created automatically, git-ignored
+├── pyproject.toml      # dependencies (managed by uv)
+├── uv.lock             # pinned versions, never edit by hand
+└── README.md
+```
+
+---
 
 ## Data flow
 
-```
-model.py
-  │  params, initial_state, t_span
-  ▼
-solver.solve()  ──►  t, x, y  (NumPy arrays)
-  │
-  ▼
-utils.make_filename()  ──►  "lv_a1_b0.1_d0.075_g1.5_x10_y5_t50.png"
-  │
-  ▼
-vis.plot_results()  ──►  figure on screen + PNG in results/
+```mermaid
+flowchart LR
+    A[runs list<br/>model, y0, t_span] --> B[model.simulate]
+    B --> C[solver.solve<br/>f = model.derivatives]
+    C --> D[t, y]
+    D --> E[utils.make_filename]
+    D --> F[vis.plot_results]
+    E --> F
+    F --> G[results/*.png]
 ```
 
-## Functions
+Step by step, for one entry in `runs`:
 
-### `solver.predatorprey(t, state, alpha, beta, delta, gamma)`
+1. `model.simulate(y0, t_span)` is called.
+2. `simulate()` hands the model's `derivatives` method to `solve()`.
+3. `solve()` runs `scipy.integrate.solve_ivp` and returns `t` and `y`.
+4. `make_filename()` builds a unique name from the model name, parameters, initial state and time span.
+5. `plot_results()` draws the time series and the phase portrait, then saves them to `results/`.
 
-The right-hand side of the system, in the form `solve_ivp` expects. Returns `(dx/dt, dy/dt)`. `t` is unused because the system is autonomous, but `solve_ivp` always passes it.
+---
 
-### `solver.solve(params, initial_state, t_span, max_step=0.05)`
+## `models.py`
 
-Runs `solve_ivp` and returns `(t, x, y)`.
-
-- `params`: dict with keys `"alpha"`, `"beta"`, `"delta"`, `"gamma"`. The values are passed to `predatorprey` through `args=`, so the dict is the single source of truth for each run.
-- `max_step`: largest step the integrator may take. Smaller values give smoother, more accurate orbits at the cost of run time.
-
-### `vis.plot_results(t, x, y, params, initial_state, t_span, save_path=None, dpi=150)`
-
-Draws two side-by-side panels:
-
-1. Prey and predator populations against time
-2. Phase portrait (predators against prey), with the starting point marked and the run settings in a text box
-
-If `save_path` is given, the figure is saved there at the given `dpi` before being shown.
-
-### `utils.make_filename(params, initial_state, t_span, prefix="lv", ext="png")`
-
-Builds a file name from the run settings, in this order: each parameter (first letter + value), then `x₀`, `y₀` and the end time. Numbers are formatted with `:g`, so `1.0` becomes `1`.
-
-Parameters are labelled by their first letter. If you add a parameter whose name starts with the same letter as an existing one, switch to an explicit label mapping to avoid ambiguous names.
-
-## Paths
-
-`model.py` locates `results/` relative to its own file:
+### The base class
 
 ```python
-RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
-RESULTS_DIR.mkdir(exist_ok=True)
+@dataclass
+class MathematicalModel(ABC):
+    state_names = ()
+    params: dict = field(default_factory=dict)
+
+    @abstractmethod
+    def derivatives(self, t, state): ...
+
+    def simulate(self, initial_state, t_span, n_points=10_000):
+        return solve(self.derivatives, initial_state, t_span, n_points)
 ```
 
-This works regardless of the working directory, whether the script is run from the project root, from `src/`, or from the IDE.
+| Part | Purpose |
+|---|---|
+| `ABC` + `@abstractmethod` | Every subclass *must* define `derivatives()`. Forgetting it raises an error as soon as you create the model. |
+| `@dataclass` | Generates `__init__`, so `Lorenz(params={...})` works without writing a constructor. |
+| `params` | The model's parameters as a dictionary. |
+| `state_names` | Labels for plot legends and axes. It's a plain class attribute with no type annotation, so the dataclass doesn't treat it as a constructor argument. |
+| `simulate()` | Inherited by every model, so models never call the solver directly. |
+
+### A model
+
+```python
+@dataclass
+class LotkaVolterra(MathematicalModel):
+    state_names = ("Prey", "Predators")
+    params: dict = field(default_factory=lambda: {
+        "alpha": 1.0, "beta": 0.1, "delta": 0.075, "gamma": 1.5})
+
+    def derivatives(self, t, state):
+        x, y = state
+        p = self.params
+        return [p["alpha"] * x - p["beta"] * x * y,
+                p["delta"] * x * y - p["gamma"] * y]
+```
+
+A model needs three things:
+1. **`state_names`**: one label per variable.
+2. **`params`**: the default parameter values.
+3. **`derivatives(t, state)`**: returns $d(\text{state})/dt$, in the same order as `state`.
+
+`params` uses `field(default_factory=lambda: {...})` because a dataclass can't take a mutable default like `params: dict = {...}` directly. Every instance would share the same dictionary, so Python raises an error.
+
+`p = self.params` is just a short name to keep the equations readable.
+
+### The entry point
+
+The `if __name__ == "__main__":` block at the bottom runs every entry in `runs`. It only executes when `models.py` is run directly, not when it's imported.
+
+---
+
+## `solver.py`
+
+```python
+def solve(f, initial_state, t_span, n_points=10_000, rtol=1e-9, atol=1e-12):
+    t_eval = np.linspace(*t_span, n_points)
+    sol = solve_ivp(f, t_span, initial_state, t_eval=t_eval,
+                    rtol=rtol, atol=atol)
+    return sol.t, sol.y
+```
+
+- `f` is any function with the signature `f(t, state) -> derivatives`. The solver has no idea which model it belongs to.
+- It returns `y` with shape `(n_variables, n_points)`, so it works the same for 2 or 3 variables.
+- The tolerances are much tighter than scipy's defaults. See [math.md](math.md#numerical-method) for why.
+
+---
+
+## `vis.py`
+
+```python
+plot_results(t, y, model_name, params, initial_state, t_span,
+             labels=None, save_path=None, dpi=150)
+```
+
+It draws one figure with two panels:
+
+| Panel | Content |
+|---|---|
+| Left | Every variable against time |
+| Right | Phase portrait: 2D for two variables, 3D for three |
+
+It adapts to the model automatically:
+- The number of variables comes from `y.shape[0]`.
+- The axis and legend labels come from `labels`, falling back to `var 0`, `var 1` and so on.
+- The information box lists whatever is in `params`.
+
+---
+
+## `utils.py`
+
+```python
+make_filename(model_name, params, initial_state, t_span, ext="png")
+```
+
+The filename encodes everything needed to reproduce the run:
+
+```
+LotkaVolterra_alpha1_beta0.1_delta0.075_gamma1.5_x0-10-5_t0-50.png
+└── model ──┘ └────────── params ──────────────┘ └ y0 ┘ └span┘
+```
+
+Different runs never overwrite each other, and you can tell exactly what a plot shows from its name.
+
+---
 
 ## Extending
 
-- **Parameter sweep:** loop over values in `model.py` and call `solve()` and `plot_results()` once per value. The file names keep each run separate.
-- **New model:** for example a Lotka–Volterra variant with carrying capacity. Add a new right-hand-side function in `solver.py` (or a new solver module). `vis.py` and `utils.py` can be reused unchanged as long as the solver still returns `t, x, y`.
-- **Tests:** test `solver.py` directly, without plotting. Useful checks are that the equilibrium point stays fixed, and that the conserved quantity $V$ (see [theory.md](theory.md#3-conserved-quantity)) barely changes over a run.
+### Add a model
+
+Only `models.py` changes:
+
+1. Write a class that inherits from `MathematicalModel`.
+2. Set `state_names` and `params`.
+3. Write `derivatives()`.
+4. Add `(YourModel(), y0, t_span)` to `runs`.
+
+### Add a solver
+
+1. Write a function in `solver.py` with the same shape: `(f, initial_state, t_span, ...) -> (t, y)`.
+2. Call it from `simulate()`, or let a model override `simulate()` to use it.
+
+### Give one model its own solving method
+
+Override `simulate()` in that model's class. The Lotka–Volterra log-space method for stiff parameters ([math.md](math.md#numerical-difficulty-with-large-parameters)) is an example.
+
+### Add a plot type
+
+Add a new function to `vis.py` that takes `t, y, model_name, ...`. Since it only gets arrays, it works for every model.
+
+---
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| All models in one file | Simple while there are only a few models. Split into a `models/` folder once it passes ~300–400 lines. |
+| `@dataclass` + `ABC` | Short model definitions, and missing equations are caught immediately. |
+| `params` as a dictionary | Easy to print, put in filenames and loop over in plots, without per-model code. |
+| Separate solver | Different methods can be swapped or compared without touching the models. |
+| Initial state passed to `simulate()`, not stored on the model | One model can be run from many starting points. The initial state belongs to a *run*, not to the model. |
+| `labels` defined in the model (`state_names`) | Everything about a model lives in one place. |

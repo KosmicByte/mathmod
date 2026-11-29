@@ -1,117 +1,115 @@
-# Lotka–Volterra Predator–Prey Model
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="mathmod — Mathematical models of dynamical systems in Python" width="100%">
+</p>
 
-A Python simulation of the Lotka–Volterra equations, the classic model of two interacting species: one predator, one prey.
+Every model is a small class that only defines its equations. Solving, plotting and saving results are shared, so a new model is a few lines of code.
 
-## The model
+| Model | Variables | What it shows |
+|---|---|---|
+| **Lorenz** | x, y, z | Deterministic chaos and the butterfly-shaped strange attractor |
+| **Lotka–Volterra** | prey, predators | Predator–prey population cycles |
 
-The Lotka–Volterra equations are a pair of first-order, nonlinear differential equations. They are often used to describe biological systems in which one species hunts another. The two populations change over time according to:
+More models are planned. See [Roadmap](#roadmap).
 
-$$
-\frac{dx}{dt} = \alpha x - \beta x y
-$$
+---
 
-$$
-\frac{dy}{dt} = \delta x y - \gamma y
-$$
+## Quick start
 
-where
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12.
 
-| Symbol | Meaning |
-|---|---|
-| $x$ | Prey population density (e.g. rabbits per km²) |
-| $y$ | Predator population density (e.g. foxes per km²) |
-| $t$ | Time |
-| $dx/dt$, $dy/dt$ | Instantaneous growth rates of the two populations |
-| $\alpha$ | Maximum per-capita growth rate of the prey |
-| $\beta$ | Effect of predators on the prey death rate |
-| $\gamma$ | Per-capita death rate of the predators |
-| $\delta$ | Effect of prey on the predator growth rate |
+```bash
+git clone https://github.com/KosmicByte/mathmod.git
+cd mathmod
+uv sync
+uv run python src/models.py
+```
 
-All parameters are positive real numbers.
+This runs every model in `models.py`, prints the final state of each, and saves a plot of each one to `results/`.
 
-### What to expect
+```
+Lorenz          final state: [ ... ]
+LotkaVolterra   final state: [15.021  3.359]
+```
 
-- **Without predators** ($y = 0$), prey grow exponentially at rate $\alpha$.
-- **Without prey** ($x = 0$), predators die out exponentially at rate $\gamma$.
-- **With both**, the populations oscillate. Prey grow, predators feed and multiply, prey decline, predators starve, and the cycle repeats. Predator peaks lag behind prey peaks.
-- **Equilibrium:** the populations stay constant at $x^* = \gamma / \delta$ and $y^* = \alpha / \beta$. Any other starting point traces a closed orbit around this equilibrium in the phase plane.
+---
 
-For the maths behind these results (equilibria, stability, the conserved quantity and the oscillation period), see [docs/theory.md](docs/theory.md).
+## Usage
 
-### Key assumptions and limits
+```python
+from models import Lorenz, LotkaVolterra
 
-- **Assumptions:** unlimited food for the prey, a constant environment, and interaction rates proportional to both populations. [[1](https://sail.usc.edu/~lgoldste/ArtPhon/Slides/lotka-volterramodel.pdf), [2](https://www.sciencedirect.com/science/article/pii/S2352914817301879)]
-- **Limitations:** ignores carrying capacity, spatial structure and realistic extinction thresholds. Later extensions add carrying capacity (such as Rosenzweig–MacArthur models), fear effects or Allee effects. [[1](https://arxiv.org/html/2501.16860v1), [2](https://kkms.org/index.php/kjm/article/view/1694), [3](https://www.slideshare.net/slideshow/lotka-volterra-model-157062109/157062109), [4](https://sail.usc.edu/~lgoldste/ArtPhon/Slides/lotka-volterramodel.pdf)]
+# Default parameters
+t, y = Lorenz().simulate([8, 8, 8], (0, 40))
 
-## What it does
+# Custom parameters
+lv = LotkaVolterra(params={"alpha": 1.0, "beta": 0.1, "delta": 0.075, "gamma": 1.5})
+t, y = lv.simulate([10, 5], (0, 50))
 
-- Defines the Lotka–Volterra system as a Python function
-- Solves it numerically with `scipy.integrate.solve_ivp`
-- Plots both populations over time
-- Plots the phase portrait (predators vs. prey)
-- Saves each run to `results/`, with every parameter and initial condition in the file name
+prey, predators = y        # y has one row per variable
+```
+
+`simulate()` returns:
+- `t`: an array of time points
+- `y`: an array of shape `(n_variables, n_points)`
+
+---
 
 ## Project structure
 
 ```
-PredatorPrey/
+mathmod/
 ├── src/
-│   ├── model.py        # entry point: sets parameters, runs the solver, plots and saves
-│   ├── solver.py       # the equations and the solve() wrapper around solve_ivp
-│   ├── vis.py          # plot_results(): time series and phase portrait
-│   └── utils.py        # make_filename(): builds result file names from the run settings
-├── tests/              # unit tests (pytest)
-├── results/            # saved plots (generated, not tracked by git)
+│   ├── models.py     # all models + the MathematicalModel base class
+│   ├── solver.py     # numerical solver (scipy solve_ivp)
+│   ├── vis.py        # time-series and phase-portrait plots (2D / 3D)
+│   └── utils.py      # result filenames
+├── tests/
 ├── docs/
-│   ├── theory.md       # equilibria, stability, conserved quantity, period
-│   └── architecture.md # how the modules fit together and how to extend them
-├── pyproject.toml      # project metadata and dependencies
-├── uv.lock             # locked dependency versions
-└── README.md
+│   ├── math.md           # the equations and their analysis
+│   └── architecture.md   # how the code fits together
+├── results/          # generated plots (git-ignored)
+├── pyproject.toml
+└── uv.lock
 ```
 
-## Quick start
+- [docs/math.md](docs/math.md) covers the mathematics behind each model.
+- [docs/architecture.md](docs/architecture.md) covers how the code is organised and how to extend it.
 
-Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
+---
 
-```bash
-git clone https://github.com/KosmicByte/PredatorPrey.git
-cd PredatorPrey
-uv sync                 # creates .venv and installs dependencies
-uv run src/model.py     # runs the simulation, shows the plots and saves them to results/
-uv run pytest           # runs the tests
-```
+## Adding a model
 
-### Changing the parameters
-
-Edit the conditions in `src/model.py`:
+In `src/models.py`:
 
 ```python
-params = {"alpha": 1, "beta": 0.1, "delta": 0.075, "gamma": 1.5}
-initial_state = [10, 5]           # initial prey, initial predators
-t_span = (0, 50)                  # start and end time
+@dataclass
+class MyModel(MathematicalModel):
+    state_names = ("u", "v")
+    params: dict = field(default_factory=lambda: {"a": 1.0, "b": 0.5})
+
+    def derivatives(self, t, state):
+        u, v = state
+        p = self.params
+        return [p["a"] * u - u * v,
+                u * v - p["b"] * v]
 ```
 
-### Output
+Then add it to the `runs` list at the bottom of the file. Solving, plotting and saving work automatically.
 
-Each run saves a PNG to `results/`. The file name records every setting, so different runs never overwrite each other:
+---
 
-```
-results/lv_a1_b0.1_d0.075_g1.5_x10_y5_t50.png
-          α   β     δ      γ    x₀  y₀  t_end
-```
+## Roadmap
 
-The `results/` folder is listed in `.gitignore`. It is created automatically on the first run.
+- [ ] SIR epidemic model
+- [ ] Damped / driven pendulum
+- [ ] Van der Pol oscillator
+- [ ] Rössler attractor
+- [ ] Alternative solvers (Euler, RK4) for comparison
+- [ ] Log-space solver for stiff Lotka–Volterra parameters
+- [ ] Animated phase portraits
 
-## Dependencies
+---
 
-- [NumPy](https://numpy.org/)
-- [SciPy](https://scipy.org/)
-- [Matplotlib](https://matplotlib.org/)
-- [pytest](https://docs.pytest.org/) (dev)
+## License
 
-## References
-
-- Lotka, A. J. (1925). *Elements of Physical Biology*. Williams & Wilkins.
-- Volterra, V. (1926). Fluctuations in the abundance of a species considered mathematically. *Nature*, 118, 558–560.
-- [Lotka–Volterra equations, Wikipedia](https://en.wikipedia.org/wiki/Lotka%E2%80%93Volterra_equations)
+See [LICENSE](LICENSE).
