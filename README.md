@@ -98,18 +98,6 @@ Then add it to the `runs` list at the bottom of the file. Solving, plotting and 
 
 ---
 
-## Roadmap
-
-- [ ] SIR epidemic model
-- [ ] Damped / driven pendulum
-- [ ] Van der Pol oscillator
-- [ ] Rössler attractor
-- [ ] Alternative solvers (Euler, RK4) for comparison
-- [ ] Log-space solver for stiff Lotka–Volterra parameters
-- [ ] Animated phase portraits
-
----
-
 ## License
 
 See [LICENSE](LICENSE).
