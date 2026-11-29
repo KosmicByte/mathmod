@@ -1,8 +1,11 @@
 [project]
-name = "predatorprey"
+name = "mathmod"
+description = "Mathematical models of dynamical systems: Lorenz, Lotka–Volterra, and more"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "diffrax>=0.7.2",
+    "jax>=0.12.1",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "plotly>=7.1.0",
