@@ -4,12 +4,10 @@
 
 Every model is a small class that only defines its equations. Solving, plotting and saving results are shared, so a new model is a few lines of code.
 
-| Model | Variables | What it shows |
-|---|---|---|
-| **Lorenz** | x, y, z | Deterministic chaos and the butterfly-shaped strange attractor |
-| **Lotka–Volterra** | prey, predators | Predator–prey population cycles |
-
-More models are planned. See [Roadmap](#roadmap).
+| Model              | Variables       | What it shows                                                  |
+|--------------------|-----------------|----------------------------------------------------------------|
+| **Lorenz**         | x, y, z         | Deterministic chaos and the butterfly-shaped strange attractor |
+| **Lotka–Volterra** | prey, predators | Predator–prey population cycles                                |
 
 ---
 

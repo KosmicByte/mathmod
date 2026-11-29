@@ -6,12 +6,12 @@ This page explains how the code in `mathmod` is organised, how a simulation flow
 
 **Each file has one job:**
 
-| File | Job | Knows about specific models? |
-|---|---|---|
-| `models.py` | *What* to solve: the equations | Yes, it holds all of them |
-| `solver.py` | *How* to solve: the numerical method | No |
-| `vis.py` | *How to show* results: the plots | No |
-| `utils.py` | *Where to save* results: the filenames | No |
+| File        | Job                                    | Knows about specific models? |
+|-------------|----------------------------------------|------------------------------|
+| `models.py` | *What* to solve: the equations         | Yes, it holds all of them    |
+| `solver.py` | *How* to solve: the numerical method   | No                           |
+| `vis.py`    | *How to show* results: the plots       | No                           |
+| `utils.py`  | *Where to save* results: the filenames | No                           |
 
 Only `models.py` contains anything model-specific. The other three work for any model, so a new model needs no changes outside `models.py`.
 
@@ -78,13 +78,13 @@ class MathematicalModel(ABC):
         return solve(self.derivatives, initial_state, t_span, n_points)
 ```
 
-| Part | Purpose |
-|---|---|
-| `ABC` + `@abstractmethod` | Every subclass *must* define `derivatives()`. Forgetting it raises an error as soon as you create the model. |
-| `@dataclass` | Generates `__init__`, so `Lorenz(params={...})` works without writing a constructor. |
-| `params` | The model's parameters as a dictionary. |
-| `state_names` | Labels for plot legends and axes. It's a plain class attribute with no type annotation, so the dataclass doesn't treat it as a constructor argument. |
-| `simulate()` | Inherited by every model, so models never call the solver directly. |
+| Part                      | Purpose                                                                                                                                              |
+|---------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `ABC` + `@abstractmethod` | Every subclass *must* define `derivatives()`. Forgetting it raises an error as soon as you create the model.                                         |
+| `@dataclass`              | Generates `__init__`, so `Lorenz(params={...})` works without writing a constructor.                                                                 |
+| `params`                  | The model's parameters as a dictionary.                                                                                                              |
+| `state_names`             | Labels for plot legends and axes. It's a plain class attribute with no type annotation, so the dataclass doesn't treat it as a constructor argument. |
+| `simulate()`              | Inherited by every model, so models never call the solver directly.                                                                                  |
 
 ### A model
 
@@ -142,9 +142,9 @@ plot_results(t, y, model_name, params, initial_state, t_span,
 
 It draws one figure with two panels:
 
-| Panel | Content |
-|---|---|
-| Left | Every variable against time |
+| Panel | Content                                            |
+|-------|----------------------------------------------------|
+| Left  | Every variable against time                        |
 | Right | Phase portrait: 2D for two variables, 3D for three |
 
 It adapts to the model automatically:
@@ -194,16 +194,3 @@ Override `simulate()` in that model's class. The Lotka–Volterra log-space meth
 ### Add a plot type
 
 Add a new function to `vis.py` that takes `t, y, model_name, ...`. Since it only gets arrays, it works for every model.
-
----
-
-## Design decisions
-
-| Decision | Why |
-|---|---|
-| All models in one file | Simple while there are only a few models. Split into a `models/` folder once it passes ~300–400 lines. |
-| `@dataclass` + `ABC` | Short model definitions, and missing equations are caught immediately. |
-| `params` as a dictionary | Easy to print, put in filenames and loop over in plots, without per-model code. |
-| Separate solver | Different methods can be swapped or compared without touching the models. |
-| Initial state passed to `simulate()`, not stored on the model | One model can be run from many starting points. The initial state belongs to a *run*, not to the model. |
-| `labels` defined in the model (`state_names`) | Everything about a model lives in one place. |

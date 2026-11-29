@@ -37,12 +37,12 @@ $$
 
 The eigenvalues $\lambda$ of $J$ decide what happens to small perturbations:
 
-| Eigenvalues | Behaviour | Name |
-|---|---|---|
-| All $\text{Re}(\lambda) < 0$ | Perturbations decay | **Stable** |
-| All $\text{Re}(\lambda) > 0$ | Perturbations grow | **Unstable** |
-| Mixed signs | Attracting in some directions, repelling in others | **Saddle** |
-| Purely imaginary | Linearisation can't decide | **Centre** (non-hyperbolic) |
+| Eigenvalues                  | Behaviour                                          | Name                        |
+|------------------------------|----------------------------------------------------|-----------------------------|
+| All $\text{Re}(\lambda) < 0$ | Perturbations decay                                | **Stable**                  |
+| All $\text{Re}(\lambda) > 0$ | Perturbations grow                                 | **Unstable**                |
+| Mixed signs                  | Attracting in some directions, repelling in others | **Saddle**                  |
+| Purely imaginary             | Linearisation can't decide                         | **Centre** (non-hyperbolic) |
 
 ### Phase space
 
@@ -64,66 +64,15 @@ $$
 \end{aligned}
 $$
 
-| Symbol | Code | Meaning | Default |
-|---|---|---|---|
-| $x$ | `x` | Rate of convective motion | — |
-| $y$ | `y` | Horizontal temperature difference | — |
-| $z$ | `z` | Vertical temperature difference | — |
-| $\sigma$ | `sigma` | Prandtl number | 10 |
-| $\rho$ | `rho` | Rayleigh number (heating strength) | 28 |
-| $\beta$ | `beta` | Geometric factor | 8/3 |
+| Symbol   | Code    | Meaning                            | Default |
+|----------|---------|------------------------------------|---------|
+| $x$      | `x`     | Rate of convective motion          | —       |
+| $y$      | `y`     | Horizontal temperature difference  | —       |
+| $z$      | `z`     | Vertical temperature difference    | —       |
+| $\sigma$ | `sigma` | Prandtl number                     | 10      |
+| $\rho$   | `rho`   | Rayleigh number (heating strength) | 28      |
+| $\beta$  | `beta`  | Geometric factor                   | 8/3     |
 
-### Equilibria
-
-- **Origin:** $(0, 0, 0)$, which exists for all parameters.
-- **$C^\pm$:** these exist only when $\rho > 1$:
-
-$$
-C^\pm = \left(\pm\sqrt{\beta(\rho - 1)},\ \pm\sqrt{\beta(\rho - 1)},\ \rho - 1\right)
-$$
-
-With the default parameters, $C^\pm \approx (\pm 8.485,\ \pm 8.485,\ 27)$.
-
-### Jacobian
-
-$$
-J = \begin{pmatrix}
--\sigma & \sigma & 0 \\
-\rho - z & -1 & -x \\
-y & x & -\beta
-\end{pmatrix}
-$$
-
-### Behaviour as $\rho$ increases
-
-With $\sigma = 10$ and $\beta = 8/3$:
-
-| $\rho$ | Behaviour |
-|---|---|
-| $\rho < 1$ | The origin is stable, and all trajectories decay to rest |
-| $1 < \rho < 24.74$ | The origin becomes a saddle, and trajectories settle on $C^+$ or $C^-$ |
-| $\rho > 24.74$ | $C^\pm$ lose stability, and trajectories wander on the **strange attractor** |
-| $\rho = 28$ | The classic chaotic regime |
-
-The threshold is the Hopf bifurcation:
-
-$$
-\rho_H = \frac{\sigma(\sigma + \beta + 3)}{\sigma - \beta - 1} \approx 24.74
-$$
-
-At $\rho = 28$ all three equilibria are unstable, so trajectories never settle. They loop around $C^+$ and $C^-$, switching between them unpredictably.
-
-### Sensitivity to initial conditions
-
-Two trajectories that start almost together separate exponentially fast:
-
-$$
-|\delta \mathbf{x}(t)| \approx |\delta \mathbf{x}(0)|\, e^{\lambda_1 t}, \qquad \lambda_1 \approx 0.906
-$$
-
-$\lambda_1$ is the largest **Lyapunov exponent**. Any difference, even floating-point rounding or a different solver, grows by a factor of about $e$ every ~1.1 time units. That's why:
-- different machines, scipy versions or solvers give different final states for Lorenz by $t = 40$;
-- the *shape* of the attractor is reproducible, but individual trajectories are not, over long times.
 
 ---
 
@@ -140,14 +89,14 @@ $$
 \end{aligned}
 $$
 
-| Symbol | Code | Meaning | Default |
-|---|---|---|---|
-| $x$ | Prey | Prey population | — |
-| $y$ | Predators | Predator population | — |
-| $\alpha$ | `alpha` | Prey birth rate | 1.0 |
-| $\beta$ | `beta` | Rate at which predators eat prey | 0.1 |
-| $\delta$ | `delta` | Predator growth per prey eaten | 0.075 |
-| $\gamma$ | `gamma` | Predator death rate | 1.5 |
+| Symbol   | Code      | Meaning                          | Default |
+|----------|-----------|----------------------------------|---------|
+| $x$      | Prey      | Prey population                  | —       |
+| $y$      | Predators | Predator population              | —       |
+| $\alpha$ | `alpha`   | Prey birth rate                  | 1.0     |
+| $\beta$  | `beta`    | Rate at which predators eat prey | 0.1     |
+| $\delta$ | `delta`   | Predator growth per prey eaten   | 0.075   |
+| $\gamma$ | `gamma`   | Predator death rate              | 1.5     |
 
 How to read the terms:
 - $\alpha x$: prey grow exponentially without predators.
@@ -155,60 +104,6 @@ How to read the terms:
 - $\delta xy$: predators grow by eating prey.
 - $-\gamma y$: predators die off without food.
 
-### Equilibria
-
-| Point | Meaning | Type |
-|---|---|---|
-| $(0, 0)$ | Both extinct | Saddle |
-| $\left(\dfrac{\gamma}{\delta},\ \dfrac{\alpha}{\beta}\right)$ | Coexistence | Centre |
-
-With the default parameters, coexistence is at $(20, 10)$.
-
-### Jacobian
-
-$$
-J = \begin{pmatrix}
-\alpha - \beta y & -\beta x \\
-\delta y & \delta x - \gamma
-\end{pmatrix}
-$$
-
-- At the origin: $J = \text{diag}(\alpha, -\gamma)$. That's one positive and one negative eigenvalue, so a **saddle**.
-- At coexistence: the eigenvalues are $\lambda = \pm i\sqrt{\alpha\gamma}$, purely imaginary, so a **centre**. Small oscillations have period
-
-$$
-T \approx \frac{2\pi}{\sqrt{\alpha\gamma}}
-$$
-
-### Conserved quantity
-
-The system has a quantity that stays exactly constant along every trajectory:
-
-$$
-V(x, y) = \delta x - \gamma \ln x + \beta y - \alpha \ln y
-$$
-
-You can check this by differentiating: $\frac{dV}{dt} = 0$. Consequences:
-- trajectories are **closed loops**, the level curves of $V$, so populations cycle forever;
-- each initial state gives its own loop, and there is no attractor;
-- $V$ makes a good **accuracy check** for the solver: if it drifts over time, the numerical solution is wrong.
-
-### Numerical difficulty with large parameters
-
-With parameters like $\alpha = 100$, populations swing over many orders of magnitude. The predators can drop close to zero and then explode. The equations become **stiff**, and a standard solver gives visibly wrong orbits, with $V$ drifting a lot.
-
-The fix is to solve for the logarithms of the populations, $u = \ln x$ and $v = \ln y$:
-
-$$
-\begin{aligned}
-\frac{du}{dt} &= \alpha - \beta e^{v} \\
-\frac{dv}{dt} &= \delta e^{u} - \gamma
-\end{aligned}
-$$
-
-These equations are smooth, keep populations positive automatically, and are far more accurate. Convert back with $x = e^u$ and $y = e^v$.
-
----
 
 ## Numerical method
 
@@ -228,13 +123,3 @@ The tolerances control accuracy:
 These are much tighter than scipy's defaults ($10^{-3}$ and $10^{-6}$), which are too loose for chaotic systems and for checking conserved quantities.
 
 `t_eval` only decides *where the solution is reported*, not how accurately it's computed. The solver chooses its own internal steps.
-
----
-
-## References
-
-- Lorenz, E. N. (1963). Deterministic Nonperiodic Flow. *Journal of the Atmospheric Sciences*, 20(2), 130–141.
-- Lotka, A. J. (1925). *Elements of Physical Biology*. Williams & Wilkins.
-- Volterra, V. (1926). Fluctuations in the abundance of a species considered mathematically. *Nature*, 118, 558–560.
-- Strogatz, S. H. (2015). *Nonlinear Dynamics and Chaos* (2nd ed.). CRC Press. Chapters 6 and 9.
-- Dormand, J. R. & Prince, P. J. (1980). A family of embedded Runge–Kutta formulae. *Journal of Computational and Applied Mathematics*, 6(1), 19–26.
