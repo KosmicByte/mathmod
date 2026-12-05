@@ -119,17 +119,43 @@ The `if __name__ == "__main__":` block at the bottom runs every entry in `runs`.
 
 ## `solver.py`
 
+
+All solvers share the same signature and return the same shape, so any model can use any solver:
+
+```python
+solver_fn(f, initial_state, t_span, n_points=10_000, ...) -> (t, y)
+```
+
+| Name       | Function                                    | Method                     |
+|------------|---------------------------------------------|----------------------------|
+| `"odeint"` | `solve_odeint()` → `scipy.integrate.odeint` | LSODA, adaptive (default)  |
+| `"rk45"`   | `solve()` → `scipy.integrate.solve_ivp`     | Runge–Kutta 4(5), adaptive |
+
+
 ```python
 def solve(f, initial_state, t_span, n_points=10_000, rtol=1e-9, atol=1e-12):
     t_eval = np.linspace(*t_span, n_points)
-    sol = solve_ivp(f, t_span, initial_state, t_eval=t_eval,
-                    rtol=rtol, atol=atol)
+    sol = solve_ivp(f, t_span, initial_state, t_eval=t_eval, rtol=rtol, atol=atol)
     return sol.t, sol.y
+
+def solve_odeint(f, initial_state, t_span, n_points=10_000, rtol=1e-9, atol=1e-12):
+    t_eval = np.linspace(*t_span, n_points)
+    sol = odeint(f, initial_state, t_eval, tfirst=True, rtol=rtol, atol=atol)
+    
+    return t_eval, sol.T
+
+
+SOLVERS = {"solve_ivp": solve, "odeint": solve_odeint}
 ```
 
 - `f` is any function with the signature `f(t, state) -> derivatives`. The solver has no idea which model it belongs to.
-- It returns `y` with shape `(n_variables, n_points)`, so it works the same for 2 or 3 variables.
-- The tolerances are much tighter than scipy's defaults. See [math.md](math.md#numerical-method) for why.
+- Every solver returns `y` with shape `(n_variables, n_points)`, so it works the same for 2 or 3 variables.
+- `odeint` normally expects `f(state, t)`. `tfirst=True` lets it accept the models' `f(t, state)` order, and `.T` flips its `(n_points, n_variables)` output to match the other solvers.
+- `odeint` returns a plain array, not an object like `solve_ivp`, so there is no `sol.t` or `sol.y`.
+- The scipy tolerances are much tighter than scipy's defaults. See [math.md](math.md#numerical-method) for why.
+- `simulate(..., solver="name")` in `models.py` looks the solver up in `SOLVERS`. An unknown name raises a `ValueError` listing the valid options.
+
+**Adding a solver:** write a function with the signature above in `solver.py` and add it to `SOLVERS`. No changes to `models.py` are needed.
 
 ---
 
