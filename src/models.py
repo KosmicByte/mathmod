@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from solver import solve
+from solver import SOLVERS
 from utils import make_filename
 from vis import plot_results
 
@@ -18,8 +18,10 @@ class MathematicalModel(ABC):
     def derivatives(self, t, state):
         """Return d(state)/dt. Each model writes its own equations here."""
 
-    def simulate(self, initial_state, t_span, n_points=10_000):
-        return solve(self.derivatives, initial_state, t_span, n_points)
+    def simulate(self, initial_state, t_span, n_points=10_000, solver="odeint"):
+        if solver not in SOLVERS:
+            raise ValueError(f"Unknown solver '{solver}'. Choose from {list(SOLVERS)}")
+        return SOLVERS[solver](self.derivatives, initial_state, t_span, n_points)
 
 @dataclass
 class Lorenz(MathematicalModel):
@@ -50,13 +52,14 @@ RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 RESULTS_DIR.mkdir(exist_ok=True)
 
 if __name__ == "__main__":
+    SOLVER = "odeint"  # "solve_ivp" or "euler" or "odeint"
     runs = [
         (Lorenz(),                          [8, 8, 8],        (0, 40)),
         (LotkaVolterra(),                   [10, 5],          (0, 50)),
     ]
     for model, y0, t_span in runs:
-        t, y = model.simulate(y0, t_span)
-        name = type(model).__name__
+        t, y = model.simulate(y0, t_span, solver=SOLVER)
+        name = f"{type(model).__name__}_{SOLVER}"
 
         filename = make_filename(name, model.params, y0, t_span)
         plot_results(t, y, name, model.params, y0, t_span,

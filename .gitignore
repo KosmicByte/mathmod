@@ -29,3 +29,4 @@ Thumbs.db
 results/*.html
 # Uncomment to ignore all generated figures too:
 results/
+TODO.md
