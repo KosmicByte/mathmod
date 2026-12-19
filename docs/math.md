@@ -104,22 +104,26 @@ How to read the terms:
 - $\delta xy$: predators grow by eating prey.
 - $-\gamma y$: predators die off without food.
 
+---
 
-## Numerical method
+## Numerical methods
 
-`solver.py` uses scipy's `solve_ivp`, which defaults to **RK45**, an adaptive Runge–Kutta method of order 4(5):
+| Solver               | Method                        | Notes                                                                    |
+|----------------------|-------------------------------|--------------------------------------------------------------------------|
+| `"odeint"` (default) | LSODA                         | Switches automatically between Adams (non-stiff) and BDF (stiff) methods |
+| `"rk45"`             | `solve_ivp`, Runge–Kutta 4(5) | Adaptive step; good for non-stiff problems like Lorenz                   |
 
-- At each step it computes a 4th-order and a 5th-order estimate.
-- The difference between them estimates the error.
-- The step size shrinks when the error is too large and grows when there's room to spare.
+Both adapt their step size to meet these tolerances:
 
-The tolerances control accuracy:
+| Setting | Value      | Meaning                                     |
+|---------|------------|---------------------------------------------|
+| `rtol`  | $10^{-9}$  | Relative error per step                     |
+| `atol`  | $10^{-12}$ | Absolute error per step (matters near zero) |
 
-| Setting | Value | Meaning |
-|---|---|---|
-| `rtol` | $10^{-9}$ | Relative error allowed per step |
-| `atol` | $10^{-12}$ | Absolute error allowed per step (matters near zero) |
+These are much tighter than scipy's defaults, which are too loose for chaotic systems and conserved-quantity checks.
 
-These are much tighter than scipy's defaults ($10^{-3}$ and $10^{-6}$), which are too loose for chaotic systems and for checking conserved quantities.
+A problem is **stiff** when it mixes very fast and very slow processes, such as Lotka–Volterra with large $\alpha$. LSODA handles this automatically; RK45 slows down.
 
-`t_eval` only decides *where the solution is reported*, not how accurately it's computed. The solver chooses its own internal steps.
+`t_eval` only sets *where* results are reported, not their accuracy.
+
+**Accuracy check:** for Lotka–Volterra, the conserved quantity $V$ drifts by only $\sim 10^{-8}$ with either solver over $t \in (0, 50)$.

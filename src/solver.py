@@ -1,4 +1,4 @@
-import numpy as np
+from practice import practice01 as np
 from scipy.integrate import odeint, solve_ivp
 
 

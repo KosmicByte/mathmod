@@ -1,7 +1,5 @@
 import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib.collections import LineCollection
-from mpl_toolkits.mplot3d.art3d import Line3DCollection
+from practice import practice01 as np
 
 plt.style.use("default")
 plt.rcParams.update({

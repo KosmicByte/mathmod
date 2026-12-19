@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
+from practice import practice01 as np
 
 from solver import SOLVERS
 from utils import make_filename
